@@ -1,0 +1,1115 @@
+<!DOCTYPE html>
+<html lang="zh-HK">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>動物村數學階梯挑戰</title>
+    <!-- 引入 Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        /* P4 A11y & Visual: 系統圓體字，高可讀性 */
+        body {
+            font-family: "PingFang TC", "Quicksand", "Microsoft JhengHei", sans-serif;
+            background-color: #5d4037;
+            touch-action: manipulation; /* 防止雙擊縮放 */
+            user-select: none;
+            -webkit-tap-highlight-color: transparent;
+            margin: 0;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            min-height: 100vh;
+            overflow: hidden; /* 防止捲動 */
+        }
+
+        /* 遊戲卡片容器 */
+        .game-card {
+            background: #fffbeb;
+            border: 8px solid #8d6e63;
+            border-radius: 40px;
+            box-shadow: 0 20px 0 #3e2723;
+            overflow: hidden;
+            width: 100%;
+            max-width: 500px;
+            height: 95vh; /* 適應行動裝置高度 */
+            max-height: 900px;
+            display: flex;
+            flex-direction: column;
+            position: relative;
+        }
+
+        /* 視覺區 (上層) - 確保長寬比但適應彈性高度 */
+        .viewport {
+            position: relative;
+            width: 100%;
+            flex-grow: 1; /* 佔據剩餘空間 */
+            min-height: 300px;
+            background-color: #d7ccc8;
+            background-image: url('https://googleusercontent.com/image_generation_content/0');
+            background-size: 200% 200%;
+            background-repeat: no-repeat;
+            overflow: hidden;
+            border-bottom: 8px solid #8d6e63;
+        }
+
+        .bg-pos-0 { background-position: 0% 0%; }
+        .bg-pos-1 { background-position: 100% 0%; }
+        .bg-pos-2 { background-position: 0% 100%; }
+        .bg-pos-3 { background-position: 100% 100%; }
+
+        /* 動畫定義 */
+        @keyframes float {
+            0%, 100% { transform: translateY(0); }
+            50% { transform: translateY(-5px); }
+        }
+
+        @keyframes popOut {
+            0% { transform: scale(1); opacity: 1; }
+            100% { transform: scale(0) translateY(-50px); opacity: 0; }
+        }
+        
+        @keyframes unpack { 
+            0% { transform: scale(1); } 
+            50% { transform: scale(1.2); } 
+            100% { transform: scale(0); opacity: 0; } 
+        }
+
+        @keyframes shake {
+            0%, 100% { transform: translateX(0); }
+            25% { transform: translateX(-5px); }
+            75% { transform: translateX(5px); }
+        }
+
+        .shake-anim { animation: shake 0.4s ease-in-out; }
+
+        /* 單個食物 */
+        .food-item {
+            position: absolute;
+            cursor: pointer;
+            z-index: 20;
+            animation: float 3s ease-in-out infinite;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            /* 增加觸控目標大小但保持視覺大小 */
+            width: 50px; 
+            height: 50px;
+        }
+        
+        /* 視覺內容 */
+        .food-content {
+            font-size: 2.5rem; 
+            pointer-events: none; /* 點擊事件由父層處理 */
+            filter: drop-shadow(0 4px 2px rgba(0,0,0,0.2));
+        }
+
+        /* 籃子 (10個) */
+        .basket-item {
+            position: absolute;
+            cursor: pointer;
+            z-index: 15;
+            width: 90px;
+            height: 90px;
+            display: flex;
+            justify-content: center;
+            align-items: flex-end;
+            background: rgba(139, 69, 19, 0.2);
+            border-radius: 50%;
+            border-bottom: 4px solid #8b4513;
+            transition: transform 0.1s;
+        }
+        
+        .basket-item:active { transform: scale(0.95); }
+
+        .basket-content {
+            font-size: 4rem; 
+            line-height: 1;
+            position: relative;
+            bottom: 5px;
+            filter: drop-shadow(0 5px 5px rgba(0,0,0,0.3));
+            pointer-events: none;
+        }
+        
+        .basket-badge {
+            position: absolute;
+            top: -5px;
+            right: -5px;
+            background: #ef4444;
+            color: white;
+            font-weight: bold;
+            font-size: 0.9rem;
+            width: 28px;
+            height: 28px;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            border: 2px solid white;
+            z-index: 25;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.2);
+            pointer-events: none;
+        }
+
+        .collected { animation: popOut 0.4s forwards; pointer-events: none; }
+        .unpacked { animation: unpack 0.4s forwards; pointer-events: none; }
+
+        /* 算式顯示 */
+        .math-box {
+            position: absolute;
+            top: 15px;
+            left: 15px;
+            display: flex;
+            gap: 8px;
+            z-index: 50;
+        }
+
+        .math-part {
+            background: white;
+            padding: 6px 14px;
+            border-radius: 15px;
+            font-size: clamp(1.5rem, 4vw, 2rem);
+            font-weight: 900;
+            border: 4px solid #e5e7eb;
+            min-width: 50px;
+            text-align: center;
+            box-shadow: 0 4px 0 rgba(0,0,0,0.1);
+        }
+
+        .math-minus { border-color: #ef4444; color: #ef4444; }
+        .math-result { border-color: #3b82f6; color: #3b82f6; background: #eff6ff; }
+
+        /* 通用按鈕樣式 */
+        .btn-icon {
+            background: rgba(255, 255, 255, 0.95);
+            border: 3px solid #8d6e63;
+            width: 50px;
+            height: 50px;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 1.5rem;
+            box-shadow: 0 4px 0 #8d6e63;
+            cursor: pointer;
+            transition: transform 0.1s;
+        }
+        .btn-icon:active { transform: translateY(2px); box-shadow: 0 2px 0 #dbeafe; }
+
+        /* 下方控制面板 (固定高度) */
+        .bottom-panel {
+            height: 35%;
+            min-height: 250px;
+            background: white;
+            position: relative;
+            z-index: 60;
+        }
+
+        .panel-content {
+            padding: 1rem;
+            height: 100%;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+        }
+
+        /* 隱藏工具 */
+        .hidden { display: none !important; }
+
+        /* 按鈕: 選項 */
+        .btn-choice {
+            background: white;
+            border: 4px solid #3b82f6;
+            border-radius: 20px;
+            font-size: 2.2rem;
+            font-weight: bold;
+            color: #1e40af;
+            width: 30%;
+            height: 70px;
+            box-shadow: 0 6px 0 #dbeafe;
+            transition: all 0.1s;
+        }
+        .btn-choice:active { transform: translateY(4px); box-shadow: 0 2px 0 #dbeafe; }
+
+        /* 鍵盤網格 */
+        .keypad-grid {
+            display: grid;
+            grid-template-columns: repeat(5, 1fr);
+            gap: 6px;
+            width: 100%;
+        }
+
+        .btn-key {
+            background: #f3f4f6;
+            border: 3px solid #d1d5db;
+            border-radius: 10px;
+            font-size: 1.4rem;
+            font-weight: bold;
+            padding: 8px 0;
+            color: #374151;
+            box-shadow: 0 4px 0 #e5e7eb;
+        }
+        .btn-key:active { transform: translateY(2px); box-shadow: 0 1px 0 #e5e7eb; }
+        
+        .btn-key-action { background: #fee2e2; border-color: #fca5a5; color: #b91c1c; }
+        .btn-key-confirm { background: #dcfce7; border-color: #86efac; color: #15803d; grid-column: span 2; }
+
+        /* 證書與提示層 */
+        .overlay-screen {
+            position: absolute;
+            inset: 0;
+            background: rgba(0, 0, 0, 0.85);
+            z-index: 200;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 20px;
+        }
+
+        .modal-card {
+            background: white;
+            width: 100%;
+            border-radius: 30px;
+            padding: 20px;
+            text-align: center;
+            border: 8px solid #d97706;
+            animation: popOut 0.3s reverse forwards;
+        }
+
+        /* 撒花 */
+        .confetti { position: absolute; width: 10px; height: 10px; z-index: 300; pointer-events: none; }
+    </style>
+</head>
+<body>
+
+    <main class="game-card">
+        <!-- 頁面 1: 主選單 -->
+        <section id="screen-menu" class="flex flex-col h-full p-6 bg-orange-50 overflow-y-auto">
+            <h1 class="text-4xl font-black text-center text-brown-900 mb-6 mt-4 tracking-wider">村長的<br>數學挑戰</h1>
+            
+            <div class="space-y-4 flex-grow pb-8">
+                <!-- 11 (Orange) -->
+                <nav class="bg-white p-4 rounded-3xl border-4 border-orange-200 shadow-md">
+                    <h2 class="font-bold text-orange-800 mb-2 text-center text-lg border-b-2 border-orange-100 pb-1">11 的減法 (10+1)</h2>
+                    <div class="grid grid-cols-1 gap-2">
+                        <button class="w-full bg-orange-50 border-2 border-orange-300 p-3 rounded-xl font-bold text-left flex justify-between text-orange-900" onclick="Game.start(11, 'basic')"><span>🌱 基礎 (點點看)</span><span>➔</span></button>
+                        <button class="w-full bg-orange-50 border-2 border-orange-300 p-3 rounded-xl font-bold text-left flex justify-between text-orange-900" onclick="Game.start(11, 'medium')"><span>🌿 中階 (選選看)</span><span>➔</span></button>
+                        <button class="w-full bg-orange-50 border-2 border-orange-300 p-3 rounded-xl font-bold text-left flex justify-between text-orange-900" onclick="Game.start(11, 'hard')"><span>🌳 進階 (寫寫看)</span><span>➔</span></button>
+                    </div>
+                </nav>
+                <!-- 12 (Blue) -->
+                <nav class="bg-white p-4 rounded-3xl border-4 border-blue-200 shadow-md">
+                    <h2 class="font-bold text-blue-800 mb-2 text-center text-lg border-b-2 border-blue-100 pb-1">12 的減法 (10+2)</h2>
+                    <div class="grid grid-cols-1 gap-2">
+                        <button class="w-full bg-blue-50 border-2 border-blue-300 p-3 rounded-xl font-bold text-left flex justify-between text-blue-900" onclick="Game.start(12, 'basic')"><span>🌱 基礎</span><span>➔</span></button>
+                        <button class="w-full bg-blue-50 border-2 border-blue-300 p-3 rounded-xl font-bold text-left flex justify-between text-blue-900" onclick="Game.start(12, 'medium')"><span>🌿 中階</span><span>➔</span></button>
+                        <button class="w-full bg-blue-50 border-2 border-blue-300 p-3 rounded-xl font-bold text-left flex justify-between text-blue-900" onclick="Game.start(12, 'hard')"><span>🌳 進階</span><span>➔</span></button>
+                    </div>
+                </nav>
+                <!-- 13 (Pink) -->
+                <nav class="bg-white p-4 rounded-3xl border-4 border-pink-200 shadow-md">
+                    <h2 class="font-bold text-pink-800 mb-2 text-center text-lg border-b-2 border-pink-100 pb-1">13 的減法 (10+3)</h2>
+                    <div class="grid grid-cols-1 gap-2">
+                        <button class="w-full bg-pink-50 border-2 border-pink-300 p-3 rounded-xl font-bold text-left flex justify-between text-pink-900" onclick="Game.start(13, 'basic')"><span>🌱 基礎</span><span>➔</span></button>
+                        <button class="w-full bg-pink-50 border-2 border-pink-300 p-3 rounded-xl font-bold text-left flex justify-between text-pink-900" onclick="Game.start(13, 'medium')"><span>🌿 中階</span><span>➔</span></button>
+                        <button class="w-full bg-pink-50 border-2 border-pink-300 p-3 rounded-xl font-bold text-left flex justify-between text-pink-900" onclick="Game.start(13, 'hard')"><span>🌳 進階</span><span>➔</span></button>
+                    </div>
+                </nav>
+                <!-- 14 (Rose) -->
+                <nav class="bg-white p-4 rounded-3xl border-4 border-rose-200 shadow-md">
+                    <h2 class="font-bold text-rose-800 mb-2 text-center text-lg border-b-2 border-rose-100 pb-1">14 的減法 (10+4)</h2>
+                    <div class="grid grid-cols-1 gap-2">
+                        <button class="w-full bg-rose-50 border-2 border-rose-300 p-3 rounded-xl font-bold text-left flex justify-between text-rose-900" onclick="Game.start(14, 'basic')"><span>🌱 基礎</span><span>➔</span></button>
+                        <button class="w-full bg-rose-50 border-2 border-rose-300 p-3 rounded-xl font-bold text-left flex justify-between text-rose-900" onclick="Game.start(14, 'medium')"><span>🌿 中階</span><span>➔</span></button>
+                        <button class="w-full bg-rose-50 border-2 border-rose-300 p-3 rounded-xl font-bold text-left flex justify-between text-rose-900" onclick="Game.start(14, 'hard')"><span>🌳 進階</span><span>➔</span></button>
+                    </div>
+                </nav>
+                <!-- 15 (Indigo - New) -->
+                <nav class="bg-white p-4 rounded-3xl border-4 border-indigo-200 shadow-md">
+                    <h2 class="font-bold text-indigo-800 mb-2 text-center text-lg border-b-2 border-indigo-100 pb-1">15 的減法 (10+5)</h2>
+                    <div class="grid grid-cols-1 gap-2">
+                        <button class="w-full bg-indigo-50 border-2 border-indigo-300 p-3 rounded-xl font-bold text-left flex justify-between text-indigo-900" onclick="Game.start(15, 'basic')"><span>🌱 基礎</span><span>➔</span></button>
+                        <button class="w-full bg-indigo-50 border-2 border-indigo-300 p-3 rounded-xl font-bold text-left flex justify-between text-indigo-900" onclick="Game.start(15, 'medium')"><span>🌿 中階</span><span>➔</span></button>
+                        <button class="w-full bg-indigo-50 border-2 border-indigo-300 p-3 rounded-xl font-bold text-left flex justify-between text-indigo-900" onclick="Game.start(15, 'hard')"><span>🌳 進階</span><span>➔</span></button>
+                    </div>
+                </nav>
+
+                <!-- 21 (Purple) -->
+                <nav class="bg-white p-4 rounded-3xl border-4 border-purple-200 shadow-md">
+                    <h2 class="font-bold text-purple-800 mb-2 text-center text-lg border-b-2 border-purple-100 pb-1">21 的減法 (20+1)</h2>
+                    <div class="grid grid-cols-1 gap-2">
+                        <button class="w-full bg-purple-50 border-2 border-purple-300 p-3 rounded-xl font-bold text-left flex justify-between text-purple-900" onclick="Game.start(21, 'basic')"><span>🌱 基礎</span><span>➔</span></button>
+                        <button class="w-full bg-purple-50 border-2 border-purple-300 p-3 rounded-xl font-bold text-left flex justify-between text-purple-900" onclick="Game.start(21, 'medium')"><span>🌿 中階</span><span>➔</span></button>
+                        <button class="w-full bg-purple-50 border-2 border-purple-300 p-3 rounded-xl font-bold text-left flex justify-between text-purple-900" onclick="Game.start(21, 'hard')"><span>🌳 進階</span><span>➔</span></button>
+                    </div>
+                </nav>
+                 <!-- 22 (Emerald) -->
+                 <nav class="bg-white p-4 rounded-3xl border-4 border-emerald-200 shadow-md">
+                    <h2 class="font-bold text-emerald-800 mb-2 text-center text-lg border-b-2 border-emerald-100 pb-1">22 的減法 (20+2)</h2>
+                    <div class="grid grid-cols-1 gap-2">
+                        <button class="w-full bg-emerald-50 border-2 border-emerald-300 p-3 rounded-xl font-bold text-left flex justify-between text-emerald-900" onclick="Game.start(22, 'basic')"><span>🌱 基礎</span><span>➔</span></button>
+                        <button class="w-full bg-emerald-50 border-2 border-emerald-300 p-3 rounded-xl font-bold text-left flex justify-between text-emerald-900" onclick="Game.start(22, 'medium')"><span>🌿 中階</span><span>➔</span></button>
+                        <button class="w-full bg-emerald-50 border-2 border-emerald-300 p-3 rounded-xl font-bold text-left flex justify-between text-emerald-900" onclick="Game.start(22, 'hard')"><span>🌳 進階</span><span>➔</span></button>
+                    </div>
+                </nav>
+                <!-- 23 (Cyan) -->
+                <nav class="bg-white p-4 rounded-3xl border-4 border-cyan-200 shadow-md">
+                    <h2 class="font-bold text-cyan-800 mb-2 text-center text-lg border-b-2 border-cyan-100 pb-1">23 的減法 (20+3)</h2>
+                    <div class="grid grid-cols-1 gap-2">
+                        <button class="w-full bg-cyan-50 border-2 border-cyan-300 p-3 rounded-xl font-bold text-left flex justify-between text-cyan-900" onclick="Game.start(23, 'basic')"><span>🌱 基礎</span><span>➔</span></button>
+                        <button class="w-full bg-cyan-50 border-2 border-cyan-300 p-3 rounded-xl font-bold text-left flex justify-between text-cyan-900" onclick="Game.start(23, 'medium')"><span>🌿 中階</span><span>➔</span></button>
+                        <button class="w-full bg-cyan-50 border-2 border-cyan-300 p-3 rounded-xl font-bold text-left flex justify-between text-cyan-900" onclick="Game.start(23, 'hard')"><span>🌳 進階</span><span>➔</span></button>
+                    </div>
+                </nav>
+                <!-- 24 (Teal) -->
+                <nav class="bg-white p-4 rounded-3xl border-4 border-teal-200 shadow-md">
+                    <h2 class="font-bold text-teal-800 mb-2 text-center text-lg border-b-2 border-teal-100 pb-1">24 的減法 (20+4)</h2>
+                    <div class="grid grid-cols-1 gap-2">
+                        <button class="w-full bg-teal-50 border-2 border-teal-300 p-3 rounded-xl font-bold text-left flex justify-between text-teal-900" onclick="Game.start(24, 'basic')"><span>🌱 基礎</span><span>➔</span></button>
+                        <button class="w-full bg-teal-50 border-2 border-teal-300 p-3 rounded-xl font-bold text-left flex justify-between text-teal-900" onclick="Game.start(24, 'medium')"><span>🌿 中階</span><span>➔</span></button>
+                        <button class="w-full bg-teal-50 border-2 border-teal-300 p-3 rounded-xl font-bold text-left flex justify-between text-teal-900" onclick="Game.start(24, 'hard')"><span>🌳 進階</span><span>➔</span></button>
+                    </div>
+                </nav>
+                <!-- 25 (Lime - New) -->
+                <nav class="bg-white p-4 rounded-3xl border-4 border-lime-200 shadow-md">
+                    <h2 class="font-bold text-lime-800 mb-2 text-center text-lg border-b-2 border-lime-100 pb-1">25 的減法 (20+5)</h2>
+                    <div class="grid grid-cols-1 gap-2">
+                        <button class="w-full bg-lime-50 border-2 border-lime-300 p-3 rounded-xl font-bold text-left flex justify-between text-lime-900" onclick="Game.start(25, 'basic')"><span>🌱 基礎</span><span>➔</span></button>
+                        <button class="w-full bg-lime-50 border-2 border-lime-300 p-3 rounded-xl font-bold text-left flex justify-between text-lime-900" onclick="Game.start(25, 'medium')"><span>🌿 中階</span><span>➔</span></button>
+                        <button class="w-full bg-lime-50 border-2 border-lime-300 p-3 rounded-xl font-bold text-left flex justify-between text-lime-900" onclick="Game.start(25, 'hard')"><span>🌳 進階</span><span>➔</span></button>
+                    </div>
+                </nav>
+            </div>
+        </section>
+
+        <!-- 頁面 2: 遊戲主畫面 -->
+        <section id="screen-game" class="hidden flex flex-col h-full relative">
+            <!-- 頂部按鈕 -->
+            <div class="absolute top-4 right-4 z-[70] flex gap-3">
+                <button class="btn-icon border-amber-500 text-amber-600" onclick="UI.toggleHint(true)" aria-label="顯示提示">💡</button>
+                <button class="btn-icon bg-white text-gray-700" onclick="Game.returnToMenu()" aria-label="返回主選單">🏠</button>
+            </div>
+
+            <!-- 視覺區 -->
+            <div id="viewport" class="viewport" role="img" aria-label="遊戲互動區">
+                <div class="math-box">
+                    <div class="math-part" id="display-base">11</div>
+                    <div class="math-part math-minus" id="display-minus">- 1</div>
+                    <div class="math-part math-result" id="display-result">?</div>
+                </div>
+                <div id="item-layer"></div>
+            </div>
+
+            <!-- 下方控制面板 -->
+            <div class="bottom-panel">
+                
+                <!-- 面板 A: 資訊與進度 (預設) -->
+                <div id="panel-info" class="panel-content">
+                    <div class="flex items-center gap-4 mb-2">
+                        <div id="animal-avatar" class="text-5xl bg-orange-100 p-2 rounded-2xl border-4 border-orange-200" role="img" aria-hidden="true">🐰</div>
+                        <div class="flex-grow">
+                            <h2 id="task-desc" class="text-xl font-bold text-brown-900"></h2>
+                            <p id="progress-text" class="text-orange-600 font-bold text-lg">準備好了嗎？</p>
+                        </div>
+                    </div>
+                    <!-- 進度條 -->
+                    <div class="relative h-8 bg-gray-200 rounded-full border-2 border-gray-300 overflow-hidden mt-2" aria-hidden="true">
+                        <div id="progress-bar" class="absolute top-0 left-0 h-full bg-orange-500 transition-all duration-500"></div>
+                        <div id="progress-label" class="absolute w-full text-center text-sm font-bold text-gray-600 leading-8 mix-blend-multiply">進度</div>
+                    </div>
+                    <!-- 過關按鈕 -->
+                    <div class="flex justify-center mt-4">
+                        <button id="btn-next" class="hidden bg-green-500 hover:bg-green-600 text-white py-3 px-10 rounded-full text-2xl font-bold shadow-[0_6px_0_#15803d] active:shadow-[0_2px_0_#15803d] active:translate-y-1 transition-all" onclick="Game.nextLevel()">下一關 ➔</button>
+                        <button id="btn-finish" class="hidden bg-yellow-400 hover:bg-yellow-500 text-yellow-900 py-3 px-10 rounded-full text-2xl font-bold shadow-[0_6px_0_#b45309] active:shadow-[0_2px_0_#b45309] active:translate-y-1 transition-all" onclick="Game.showCertificate()">領取證書 🎓</button>
+                    </div>
+                </div>
+
+                <!-- 面板 B: 選擇題 -->
+                <div id="panel-choice" class="panel-content hidden bg-blue-50">
+                    <p class="text-center font-bold text-blue-800 mb-4 text-xl">現在剩下多少個？</p>
+                    <div id="choices-container" class="flex justify-between items-center gap-2"></div>
+                </div>
+
+                <!-- 面板 C: 數字鍵盤 -->
+                <div id="panel-keypad" class="panel-content hidden bg-blue-50">
+                    <div class="flex justify-between items-center mb-3 px-2">
+                        <span class="font-bold text-blue-800 text-lg">請輸入剩下的數量：</span>
+                        <div id="input-buffer" class="bg-white border-4 border-blue-200 rounded-xl px-6 py-2 text-3xl font-black text-gray-800 min-w-[120px] text-center shadow-inner">_</div>
+                    </div>
+                    <div id="keypad-container" class="keypad-grid">
+                        <!-- JS 生成 -->
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- 模態框：提示 -->
+        <div id="modal-hint" class="hidden overlay-screen">
+            <div class="modal-card max-w-sm border-amber-500 bg-amber-50">
+                <h3 id="hint-title" class="text-3xl font-black text-amber-600 mb-4">數字好朋友</h3>
+                <div id="hint-list" class="grid grid-cols-2 gap-3 mb-6"></div>
+                <button class="bg-amber-500 text-white py-3 px-8 rounded-full text-xl font-bold shadow-lg active:scale-95 transition-transform" onclick="UI.toggleHint(false)">我知道了！</button>
+            </div>
+        </div>
+
+        <!-- 模態框：證書 -->
+        <div id="modal-cert" class="hidden overlay-screen">
+            <div id="cert-card" class="modal-card max-w-sm border-double border-[12px]">
+                <span id="cert-medal" class="text-8xl block mb-4 filter drop-shadow-md">🏆</span>
+                <h2 class="text-3xl font-black text-gray-800 mb-2">榮譽證書</h2>
+                <p class="text-gray-500 mb-6">恭喜完成所有挑戰！</p>
+                
+                <div class="bg-gray-50 p-4 rounded-xl border-2 border-dashed border-gray-300 mb-8">
+                    <p class="text-sm text-gray-400 font-bold uppercase tracking-widest mb-1">獲得稱號</p>
+                    <p id="cert-title" class="text-3xl font-bold text-gray-800">數學小天才</p>
+                </div>
+
+                <button class="w-full bg-blue-500 hover:bg-blue-600 text-white py-4 rounded-2xl text-xl font-bold shadow-[0_6px_0_#1e40af] active:shadow-[0_2px_0_#1e40af] active:translate-y-1 transition-all" onclick="Game.returnToMenu()">
+                    再挑戰一次
+                </button>
+            </div>
+        </div>
+    </main>
+
+    <script>
+        /**
+         * P2 強重構: 模組化設計
+         */
+
+        // 1. 音效管理 (單例模式)
+        const AudioSys = (() => {
+            let context = null;
+            
+            const init = () => {
+                if (!context) {
+                    context = new (window.AudioContext || window.webkitAudioContext)();
+                }
+                if (context.state === 'suspended') {
+                    context.resume();
+                }
+            };
+
+            const playTone = (freq, type = 'sine', duration = 0.1) => {
+                if (!context) init();
+                const osc = context.createOscillator();
+                const gain = context.createGain();
+                osc.type = type;
+                osc.frequency.setValueAtTime(freq, context.currentTime);
+                osc.connect(gain);
+                gain.connect(context.destination);
+                osc.start();
+                gain.gain.exponentialRampToValueAtTime(0.00001, context.currentTime + duration);
+                osc.stop(context.currentTime + duration);
+            };
+
+            return {
+                init,
+                pop: () => playTone(600, 'sine', 0.1),
+                unpack: () => playTone(400, 'triangle', 0.2),
+                error: () => playTone(150, 'sawtooth', 0.3),
+                correct: () => {
+                    playTone(880, 'sine', 0.1);
+                    setTimeout(() => playTone(1100, 'sine', 0.2), 100);
+                },
+                win: () => {
+                    [523, 659, 783, 1046].forEach((f, i) => setTimeout(() => playTone(f, 'square', 0.2), i * 150));
+                }
+            };
+        })();
+
+        // 2. 遊戲資料 (擴充至 11-15, 21-25)
+        const GameData = {
+            11: [
+                { animal: "🐰", food: "🥕", minus: 1, msg: "分給小兔子 1 個胡蘿蔔", bg: 0 },
+                { animal: "🦒", food: "🌿", minus: 5, msg: "分給長頸鹿 5 份嫩葉", bg: 1 },
+                { animal: "🐒", food: "🍌", minus: 9, msg: "分給小猴子 9 根香蕉", bg: 2 },
+                { animal: "🐱", food: "🐟", minus: 3, msg: "分給小貓 3 條小魚", bg: 0 },
+                { animal: "🐶", food: "🦴", minus: 4, msg: "分給小狗 4 根骨頭", bg: 1 },
+                { animal: "🐼", food: "🎋", minus: 6, msg: "分給熊貓 6 份竹子", bg: 2 },
+                { animal: "🐘", food: "🍎", minus: 7, msg: "分給大象 7 個蘋果", bg: 3 },
+                { animal: "🦁", food: "🍖", minus: 8, msg: "分給獅子 8 塊肉", bg: 0 },
+                { animal: "🐿️", food: "🌰", minus: 2, msg: "分給松鼠 2 個橡果", bg: 3 },
+                { animal: "🐭", food: "🧀", minus: 2, msg: "分給老鼠 2 塊起司", bg: 1 }
+            ],
+            12: [
+                { animal: "🐰", food: "🥕", minus: 3, msg: "分給小兔子 3 個胡蘿蔔", bg: 0 },
+                { animal: "🦒", food: "🌿", minus: 5, msg: "分給長頸鹿 5 份嫩葉", bg: 1 },
+                { animal: "🐒", food: "🍌", minus: 8, msg: "分給小猴子 8 根香蕉", bg: 2 },
+                { animal: "🐱", food: "🐟", minus: 4, msg: "分給小貓 4 條小魚", bg: 3 },
+                { animal: "🐶", food: "🦴", minus: 6, msg: "分給小狗 6 根骨頭", bg: 0 },
+                { animal: "🐼", food: "🎋", minus: 7, msg: "分給熊貓 7 份竹子", bg: 1 },
+                { animal: "🐘", food: "🍎", minus: 9, msg: "分給大象 9 個蘋果", bg: 2 },
+                { animal: "🦁", food: "🍖", minus: 2, msg: "分給獅子 2 塊肉", bg: 3 },
+                { animal: "🐿️", food: "🌰", minus: 1, msg: "分給松鼠 1 個橡果", bg: 0 },
+                { animal: "🐭", food: "🧀", minus: 10, msg: "分給老鼠 10 塊起司", bg: 1 }
+            ],
+            13: [
+                { animal: "🐰", food: "🥕", minus: 4, msg: "分給小兔子 4 個胡蘿蔔", bg: 0 },
+                { animal: "🦒", food: "🌿", minus: 5, msg: "分給長頸鹿 5 份嫩葉", bg: 1 },
+                { animal: "🐒", food: "🍌", minus: 9, msg: "分給小猴子 9 根香蕉", bg: 2 },
+                { animal: "🐱", food: "🐟", minus: 6, msg: "分給小貓 6 條小魚", bg: 3 },
+                { animal: "🐶", food: "🦴", minus: 7, msg: "分給小狗 7 根骨頭", bg: 0 },
+                { animal: "🐼", food: "🎋", minus: 8, msg: "分給熊貓 8 份竹子", bg: 1 },
+                { animal: "🐘", food: "🍎", minus: 9, msg: "分給大象 9 個蘋果", bg: 2 },
+                { animal: "🦁", food: "🍖", minus: 5, msg: "分給獅子 5 塊肉", bg: 3 },
+                { animal: "🐿️", food: "🌰", minus: 4, msg: "分給松鼠 4 個橡果", bg: 0 },
+                { animal: "🐭", food: "🧀", minus: 6, msg: "分給老鼠 6 塊起司", bg: 1 }
+            ],
+            14: [
+                { animal: "🐰", food: "🥕", minus: 5, msg: "分給小兔子 5 個胡蘿蔔", bg: 0 },
+                { animal: "🦒", food: "🌿", minus: 6, msg: "分給長頸鹿 6 份嫩葉", bg: 1 },
+                { animal: "🐒", food: "🍌", minus: 7, msg: "分給小猴子 7 根香蕉", bg: 2 },
+                { animal: "🐱", food: "🐟", minus: 8, msg: "分給小貓 8 條小魚", bg: 3 },
+                { animal: "🐶", food: "🦴", minus: 9, msg: "分給小狗 9 根骨頭", bg: 0 },
+                { animal: "🐼", food: "🎋", minus: 10, msg: "分給熊貓 10 份竹子", bg: 1 },
+                { animal: "🐘", food: "🍎", minus: 4, msg: "分給大象 4 個蘋果", bg: 2 },
+                { animal: "🦁", food: "🍖", minus: 2, msg: "分給獅子 2 塊肉", bg: 3 },
+                { animal: "🐿️", food: "🌰", minus: 3, msg: "分給松鼠 3 個橡果", bg: 0 },
+                { animal: "🐭", food: "🧀", minus: 11, msg: "分給老鼠 11 塊起司", bg: 1 }
+            ],
+            15: [
+                { animal: "🐰", food: "🥕", minus: 6, msg: "分給小兔子 6 個胡蘿蔔", bg: 0 },
+                { animal: "🦒", food: "🌿", minus: 7, msg: "分給長頸鹿 7 份嫩葉", bg: 1 },
+                { animal: "🐒", food: "🍌", minus: 8, msg: "分給小猴子 8 根香蕉", bg: 2 },
+                { animal: "🐱", food: "🐟", minus: 9, msg: "分給小貓 9 條小魚", bg: 3 },
+                { animal: "🐶", food: "🦴", minus: 5, msg: "分給小狗 5 根骨頭", bg: 0 },
+                { animal: "🐼", food: "🎋", minus: 10, msg: "分給熊貓 10 份竹子", bg: 1 },
+                { animal: "🐘", food: "🍎", minus: 11, msg: "分給大象 11 個蘋果", bg: 2 },
+                { animal: "🦁", food: "🍖", minus: 12, msg: "分給獅子 12 塊肉", bg: 3 },
+                { animal: "🐿️", food: "🌰", minus: 3, msg: "分給松鼠 3 個橡果", bg: 0 },
+                { animal: "🐭", food: "🧀", minus: 13, msg: "分給老鼠 13 塊起司", bg: 1 }
+            ],
+            21: [
+                { animal: "🐶", food: "🦴", minus: 3, msg: "分給小狗 3 根骨頭", bg: 0 },
+                { animal: "🐱", food: "🐟", minus: 7, msg: "分給小貓 7 條小魚", bg: 1 },
+                { animal: "🐼", food: "🎋", minus: 12, msg: "分給熊貓 12 份竹子", bg: 3 },
+                { animal: "🐰", food: "🥕", minus: 2, msg: "分給小兔子 2 個胡蘿蔔", bg: 0 },
+                { animal: "🐒", food: "🍌", minus: 5, msg: "分給小猴子 5 根香蕉", bg: 2 },
+                { animal: "🦒", food: "🌿", minus: 8, msg: "分給長頸鹿 8 份嫩葉", bg: 1 },
+                { animal: "🐘", food: "🍉", minus: 9, msg: "分給大象 9 片西瓜", bg: 3 },
+                { animal: "🦁", food: "🥩", minus: 11, msg: "分給獅子 11 塊牛排", bg: 0 },
+                { animal: "🐿️", food: "🌰", minus: 15, msg: "分給松鼠 15 個橡果", bg: 2 },
+                { animal: "🦄", food: "🍬", minus: 4, msg: "分給獨角獸 4 顆糖", bg: 1 }
+            ],
+            22: [
+                { animal: "🐶", food: "🦴", minus: 4, msg: "分給小狗 4 根骨頭", bg: 0 },
+                { animal: "🐱", food: "🐟", minus: 6, msg: "分給小貓 6 條小魚", bg: 1 },
+                { animal: "🐼", food: "🎋", minus: 12, msg: "分給熊貓 12 份竹子", bg: 2 },
+                { animal: "🐰", food: "🥕", minus: 3, msg: "分給小兔子 3 個胡蘿蔔", bg: 3 },
+                { animal: "🐒", food: "🍌", minus: 7, msg: "分給小猴子 7 根香蕉", bg: 0 },
+                { animal: "🦒", food: "🌿", minus: 9, msg: "分給長頸鹿 9 份嫩葉", bg: 1 },
+                { animal: "🐘", food: "🍉", minus: 11, msg: "分給大象 11 片西瓜", bg: 2 },
+                { animal: "🦁", food: "🥩", minus: 13, msg: "分給獅子 13 塊牛排", bg: 3 },
+                { animal: "🐿️", food: "🌰", minus: 15, msg: "分給松鼠 15 個橡果", bg: 0 },
+                { animal: "🦄", food: "🍬", minus: 5, msg: "分給獨角獸 5 顆糖", bg: 1 }
+            ],
+            23: [
+                { animal: "🐶", food: "🦴", minus: 4, msg: "分給小狗 4 根骨頭", bg: 0 },
+                { animal: "🐱", food: "🐟", minus: 15, msg: "分給小貓 15 條小魚", bg: 1 },
+                { animal: "🐼", food: "🎋", minus: 14, msg: "分給熊貓 14 份竹子", bg: 2 },
+                { animal: "🐰", food: "🥕", minus: 5, msg: "分給小兔子 5 個胡蘿蔔", bg: 3 },
+                { animal: "🐒", food: "🍌", minus: 6, msg: "分給小猴子 6 根香蕉", bg: 0 },
+                { animal: "🦒", food: "🌿", minus: 9, msg: "分給長頸鹿 9 份嫩葉", bg: 1 },
+                { animal: "🐘", food: "🍉", minus: 16, msg: "分給大象 16 片西瓜", bg: 2 },
+                { animal: "🦁", food: "🥩", minus: 18, msg: "分給獅子 18 塊牛排", bg: 3 },
+                { animal: "🐿️", food: "🌰", minus: 7, msg: "分給松鼠 7 個橡果", bg: 0 },
+                { animal: "🦄", food: "🍬", minus: 8, msg: "分給獨角獸 8 顆糖", bg: 1 }
+            ],
+            24: [
+                { animal: "🐶", food: "🦴", minus: 5, msg: "分給小狗 5 根骨頭", bg: 0 },
+                { animal: "🐱", food: "🐟", minus: 6, msg: "分給小貓 6 條小魚", bg: 1 },
+                { animal: "🐼", food: "🎋", minus: 9, msg: "分給熊貓 9 份竹子", bg: 2 },
+                { animal: "🐰", food: "🥕", minus: 15, msg: "分給小兔子 15 個胡蘿蔔", bg: 3 },
+                { animal: "🐒", food: "🍌", minus: 7, msg: "分給小猴子 7 根香蕉", bg: 0 },
+                { animal: "🦒", food: "🌿", minus: 8, msg: "分給長頸鹿 8 份嫩葉", bg: 1 },
+                { animal: "🐘", food: "🍉", minus: 16, msg: "分給大象 16 片西瓜", bg: 2 },
+                { animal: "🦁", food: "🥩", minus: 17, msg: "分給獅子 17 塊牛排", bg: 3 },
+                { animal: "🐿️", food: "🌰", minus: 18, msg: "分給松鼠 18 個橡果", bg: 0 },
+                { animal: "🦄", food: "🍬", minus: 19, msg: "分給獨角獸 19 顆糖", bg: 1 }
+            ],
+            25: [
+                { animal: "🐶", food: "🦴", minus: 6, msg: "分給小狗 6 根骨頭", bg: 0 },
+                { animal: "🐱", food: "🐟", minus: 7, msg: "分給小貓 7 條小魚", bg: 1 },
+                { animal: "🐼", food: "🎋", minus: 8, msg: "分給熊貓 8 份竹子", bg: 2 },
+                { animal: "🐰", food: "🥕", minus: 9, msg: "分給小兔子 9 個胡蘿蔔", bg: 3 },
+                { animal: "🐒", food: "🍌", minus: 5, msg: "分給小猴子 5 根香蕉", bg: 0 },
+                { animal: "🦒", food: "🌿", minus: 15, msg: "分給長頸鹿 15 份嫩葉", bg: 1 },
+                { animal: "🐘", food: "🍉", minus: 16, msg: "分給大象 16 片西瓜", bg: 2 },
+                { animal: "🦁", food: "🥩", minus: 18, msg: "分給獅子 18 塊牛排", bg: 3 },
+                { animal: "🐿️", food: "🌰", minus: 20, msg: "分給松鼠 20 個橡果", bg: 0 },
+                { animal: "🦄", food: "🍬", minus: 10, msg: "分給獨角獸 10 顆糖", bg: 1 }
+            ],
+            hints: {
+                11: ["2 + 9", "3 + 8", "4 + 7", "5 + 6"],
+                12: ["2 + 10", "3 + 9", "4 + 8", "5 + 7", "6 + 6"],
+                13: ["3 + 10", "4 + 9", "5 + 8", "6 + 7"],
+                14: ["4 + 10", "5 + 9", "6 + 8", "7 + 7"],
+                15: ["5 + 10", "6 + 9", "7 + 8"],
+                21: ["2 + 19", "3 + 18", "4 + 17", "5 + 16", "6 + 15", "7 + 14"],
+                22: ["2 + 20", "3 + 19", "4 + 18", "5 + 17", "6 + 16", "11 + 11"],
+                23: ["3 + 20", "4 + 19", "5 + 18", "6 + 17", "13 + 10"],
+                24: ["4 + 20", "5 + 19", "6 + 18", "7 + 17", "12 + 12"],
+                25: ["5 + 20", "6 + 19", "7 + 18", "8 + 17", "9 + 16", "10 + 15", "12 + 13"]
+            }
+        };
+
+        // 3. UI 控制與 DOM 操作
+        const UI = {
+            screens: ['screen-menu', 'screen-game'],
+            panels: ['panel-info', 'panel-choice', 'panel-keypad'],
+            modals: ['modal-hint', 'modal-cert'],
+
+            get: (id) => document.getElementById(id),
+
+            switchScreen(id) {
+                this.screens.forEach(s => this.get(s).classList.add('hidden'));
+                this.get(id).classList.remove('hidden');
+            },
+
+            switchPanel(id) {
+                this.panels.forEach(p => this.get(p).classList.add('hidden'));
+                this.get(id).classList.remove('hidden');
+                // P4 A11y: 將焦點移到新面板
+                this.get(id).setAttribute('tabindex', '-1');
+                this.get(id).focus();
+            },
+
+            toggleHint(show) {
+                const modal = this.get('modal-hint');
+                if (show) {
+                    AudioSys.pop();
+                    const mode = Game.state.mode;
+                    this.get('hint-title').textContent = `${mode} 的組合`;
+                    const list = this.get('hint-list');
+                    list.innerHTML = '';
+                    GameData.hints[mode].forEach(pair => {
+                        const div = document.createElement('div');
+                        div.className = 'bg-white p-3 rounded-lg text-xl font-bold text-amber-700 text-center shadow-sm';
+                        div.textContent = pair;
+                        list.appendChild(div);
+                    });
+                    modal.classList.remove('hidden');
+                } else {
+                    modal.classList.add('hidden');
+                }
+            },
+            
+            // 核心: 渲染分組物件 (籃子 + 散物)
+            renderGroupedItems(total, emoji, callback) {
+                const layer = this.get('item-layer');
+                layer.innerHTML = '';
+                
+                const baskets = Math.floor(total / 10);
+                const singles = total % 10;
+                
+                // 1. 渲染籃子 (10個一組)
+                // 優化：籃子位置避開左上角，並確保間距
+                for (let i = 0; i < baskets; i++) {
+                    const el = document.createElement('div');
+                    el.className = 'basket-item';
+                    
+                    // 籃子位置：X (10% ~ 80%), Y (25% ~ 55%) 避開算式區
+                    el.style.left = `${10 + i * 25}%`; 
+                    el.style.top = `${25 + Math.random() * 20}%`; // 略微下移，避開頂部算式
+                    
+                    const span = document.createElement('span');
+                    span.className = 'basket-content';
+                    span.textContent = '🧺';
+                    
+                    const badge = document.createElement('span');
+                    badge.className = 'basket-badge';
+                    badge.textContent = '10';
+
+                    el.appendChild(span);
+                    el.appendChild(badge);
+                    
+                    el.onclick = () => callback(el, 10);
+                    layer.appendChild(el);
+                }
+
+                // 2. 渲染散物
+                for (let i = 0; i < singles; i++) {
+                    const el = document.createElement('div');
+                    el.className = 'food-item';
+                    // 散物位置：分散在下方區域
+                    el.style.left = `${10 + Math.random() * 80}%`;
+                    el.style.top = `${60 + Math.random() * 30}%`;
+                    
+                    const span = document.createElement('span');
+                    span.className = 'food-content';
+                    span.textContent = emoji;
+                    el.appendChild(span);
+
+                    el.onclick = () => callback(el, 1);
+                    layer.appendChild(el);
+                }
+            },
+            
+            // 視覺特效: 籃子爆開變成 10 個散物 (修正後：安全散開)
+            unpackBasket(basketEl, emoji, callback) {
+                const rect = basketEl.getBoundingClientRect();
+                const parentRect = this.get('item-layer').getBoundingClientRect();
+                const startX = (rect.left - parentRect.left) / parentRect.width * 100;
+                const startY = (rect.top - parentRect.top) / parentRect.height * 100;
+                
+                basketEl.classList.add('unpacked'); // 消失動畫
+
+                // 生成 10 個散物
+                for (let i = 0; i < 10; i++) {
+                    const el = document.createElement('div');
+                    el.className = 'food-item';
+                    el.style.left = `${startX}%`;
+                    el.style.top = `${startY}%`;
+                    
+                    const span = document.createElement('span');
+                    span.className = 'food-content';
+                    span.textContent = emoji;
+                    el.appendChild(span);
+
+                    el.onclick = () => callback(el, 1);
+                    this.get('item-layer').appendChild(el);
+
+                    // 散開動畫 - 加入邊界檢查
+                    setTimeout(() => {
+                        el.style.transition = 'all 0.5s ease-out';
+                        
+                        // 原始隨機擴散
+                        let targetX = startX + (Math.random() - 0.5) * 40; // 加大一點擴散感
+                        let targetY = startY + (Math.random() - 0.5) * 40;
+
+                        // 邊界限制 (5% ~ 90% 之間)，防止飛出畫面
+                        targetX = Math.max(5, Math.min(90, targetX));
+                        targetY = Math.max(15, Math.min(85, targetY));
+
+                        // 禁飛區 1：左上角算式區 (假設 45%寬, 20%高)
+                        if (targetX < 45 && targetY < 20) {
+                            targetY += 20; // 強制下移
+                        }
+                        // 禁飛區 2：右上角按鈕區 (假設 右邊 20%寬, 20%高)
+                        if (targetX > 80 && targetY < 20) {
+                            targetY += 20; // 強制下移
+                        }
+
+                        el.style.left = `${targetX}%`;
+                        el.style.top = `${targetY}%`;
+                    }, 50);
+                }
+            },
+
+            shake(elementId) {
+                const el = this.get(elementId);
+                el.classList.remove('shake-anim');
+                void el.offsetWidth; // Trigger reflow
+                el.classList.add('shake-anim');
+            },
+
+            showConfetti() {
+                const container = this.get('modal-cert');
+                for (let i = 0; i < 60; i++) {
+                    const c = document.createElement('div');
+                    c.className = 'confetti';
+                    c.style.backgroundColor = ['#ff0000', '#00ff00', '#0000ff', '#ffff00'][Math.floor(Math.random()*4)];
+                    c.style.left = '50%';
+                    c.style.top = '50%';
+                    container.appendChild(c);
+                    
+                    const angle = Math.random() * Math.PI * 2;
+                    const velocity = 150 + Math.random() * 200;
+                    const tx = Math.cos(angle) * velocity;
+                    const ty = Math.sin(angle) * velocity;
+                    
+                    c.animate([
+                        { transform: 'translate(-50%, -50%) scale(1)', opacity: 1 },
+                        { transform: `translate(${tx}px, ${ty}px) scale(0) rotate(720deg)`, opacity: 0 }
+                    ], { duration: 1500, easing: 'cubic-bezier(0, .9, .57, 1)' }).onfinish = () => c.remove();
+                }
+            }
+        };
+
+        // 4. 遊戲核心邏輯
+        const Game = {
+            state: {
+                mode: 11,
+                difficulty: 'basic',
+                levelIdx: 0,
+                sessionLevels: [], // 當前隨機抽出的 5 題
+                collected: 0,
+                inputBuffer: '',
+                errors: 0
+            },
+
+            start(mode, difficulty) {
+                AudioSys.init();
+                
+                // 隨機選題：複製題庫 -> 洗牌 -> 取前 5 題
+                const allQuestions = [...GameData[mode]];
+                this.shuffleArray(allQuestions);
+                const sessionLevels = allQuestions.slice(0, 5);
+
+                this.state = { 
+                    mode, 
+                    difficulty, 
+                    levelIdx: 0, 
+                    sessionLevels,
+                    collected: 0, 
+                    inputBuffer: '', 
+                    errors: 0 
+                };
+
+                UI.switchScreen('screen-game');
+                this.initLevel();
+            },
+
+            shuffleArray(array) {
+                for (let i = array.length - 1; i > 0; i--) {
+                    const j = Math.floor(Math.random() * (i + 1));
+                    [array[i], array[j]] = [array[j], array[i]];
+                }
+            },
+
+            returnToMenu() {
+                UI.get('modal-cert').classList.add('hidden');
+                UI.switchScreen('screen-menu');
+            },
+
+            initLevel() {
+                const { mode, levelIdx, sessionLevels } = this.state;
+                const levelData = sessionLevels[levelIdx];
+                
+                this.state.collected = 0;
+                this.state.inputBuffer = '';
+
+                // 設定背景與文字
+                const viewport = UI.get('viewport');
+                viewport.className = `viewport bg-pos-${levelData.bg}`;
+                UI.get('display-base').textContent = mode;
+                UI.get('display-minus').textContent = `- ${levelData.minus}`;
+                UI.get('display-result').textContent = '?';
+                
+                UI.get('animal-avatar').textContent = levelData.animal;
+                UI.get('task-desc').textContent = levelData.msg;
+                UI.get('progress-text').textContent = "請點擊食物分給牠！";
+                
+                const remaining = levelData.minus - this.state.collected;
+                UI.get('progress-label').textContent = `還需 ${remaining} 個`;
+                UI.get('progress-bar').style.width = '0%';
+
+                // 隱藏過關按鈕
+                UI.get('btn-next').classList.add('hidden');
+                UI.get('btn-finish').classList.add('hidden');
+
+                // 重置面板
+                UI.switchPanel('panel-info');
+
+                // 渲染分組物件
+                UI.renderGroupedItems(mode, levelData.food, (el, val) => this.handleItemClick(el, val));
+            },
+
+            handleItemClick(el, value) {
+                const { levelIdx, sessionLevels } = this.state;
+                const targetMinus = sessionLevels[levelIdx].minus;
+                
+                // 檢查是否已達到收集目標
+                const needed = targetMinus - this.state.collected;
+                if (needed <= 0) return;
+
+                // 核心邏輯: 籃子處理
+                if (value === 10) {
+                    if (needed >= 10) {
+                        // 需要減的多於 10，直接收走籃子
+                        if (!el.classList.contains('collected')) {
+                            el.classList.add('collected');
+                            AudioSys.pop();
+                            this.state.collected += 10;
+                            this.updateProgress(targetMinus);
+                        }
+                    } else {
+                        // 需要減的少於 10，籃子必須爆開 (借位)
+                        if (!el.classList.contains('unpacked')) {
+                            AudioSys.unpack();
+                            UI.unpackBasket(el, sessionLevels[levelIdx].food, (e, v) => this.handleItemClick(e, v));
+                        }
+                    }
+                } else {
+                    // 單個處理
+                    if (!el.classList.contains('collected')) {
+                        el.classList.add('collected');
+                        AudioSys.pop();
+                        this.state.collected += 1;
+                        this.updateProgress(targetMinus);
+                    }
+                }
+            },
+            
+            updateProgress(target) {
+                const needed = target - this.state.collected;
+                const percent = (this.state.collected / target) * 100;
+                UI.get('progress-bar').style.width = `${percent}%`;
+                
+                if (needed > 0) {
+                    UI.get('progress-label').textContent = `還需 ${needed} 個`;
+                } else {
+                    UI.get('progress-label').textContent = `完成了！`;
+                    // 延遲一點進入回答階段
+                    setTimeout(() => this.startAnswerPhase(), 600);
+                }
+            },
+
+            startAnswerPhase() {
+                const { difficulty, mode, levelIdx, sessionLevels } = this.state;
+                const correctAnswer = mode - sessionLevels[levelIdx].minus;
+
+                if (difficulty === 'basic') {
+                    // 基礎模式：自動過關
+                    this.handleCorrect();
+                } else if (difficulty === 'medium') {
+                    // 中階模式：產生選項
+                    this.setupChoices(correctAnswer, mode);
+                    UI.switchPanel('panel-choice');
+                } else {
+                    // 進階模式：數字鍵盤
+                    this.setupKeypad(correctAnswer);
+                    UI.switchPanel('panel-keypad');
+                }
+            },
+
+            setupChoices(correct, max) {
+                const container = UI.get('choices-container');
+                container.innerHTML = '';
+                // 產生干擾項 (確保不重複且合理)
+                let options = new Set([correct]);
+                while (options.size < 3) {
+                    let offset = Math.floor(Math.random() * 5) - 2; // -2 to +2
+                    let val = correct + offset;
+                    if (val >= 0 && val <= max && val !== correct) options.add(val);
+                }
+                
+                Array.from(options).sort(() => Math.random() - 0.5).forEach(val => {
+                    const btn = document.createElement('button');
+                    btn.className = 'btn-choice';
+                    btn.textContent = val;
+                    btn.onclick = () => this.checkAnswer(val, correct, btn);
+                    container.appendChild(btn);
+                });
+            },
+
+            setupKeypad(correct) {
+                const container = UI.get('keypad-container');
+                container.innerHTML = '';
+                UI.get('input-buffer').textContent = '_';
+                this.state.inputBuffer = '';
+
+                // 0-9 鍵
+                for (let i = 1; i <= 9; i++) this.createKeyBtn(container, i, correct);
+                this.createKeyBtn(container, 0, correct); // 0 在最後
+
+                // 功能鍵 (MID 優化: 退格與確認)
+                const backBtn = document.createElement('button');
+                backBtn.className = 'btn-key btn-key-action';
+                backBtn.textContent = '⌫';
+                backBtn.onclick = () => {
+                    this.state.inputBuffer = this.state.inputBuffer.slice(0, -1);
+                    UI.get('input-buffer').textContent = this.state.inputBuffer || '_';
+                };
+                container.appendChild(backBtn);
+
+                const okBtn = document.createElement('button');
+                okBtn.className = 'btn-key btn-key-confirm';
+                okBtn.textContent = '確定';
+                okBtn.onclick = () => {
+                     if (this.state.inputBuffer === '') return;
+                     this.checkAnswer(parseInt(this.state.inputBuffer), correct, UI.get('input-buffer'));
+                };
+                container.appendChild(okBtn);
+            },
+
+            createKeyBtn(container, num, correct) {
+                const btn = document.createElement('button');
+                btn.className = 'btn-key';
+                btn.textContent = num;
+                btn.onclick = () => {
+                    if (this.state.inputBuffer.length < 2) {
+                        this.state.inputBuffer += num;
+                        UI.get('input-buffer').textContent = this.state.inputBuffer;
+                    }
+                };
+                container.appendChild(btn);
+            },
+
+            checkAnswer(inputVal, correctVal, sourceElement) {
+                if (inputVal === correctVal) {
+                    this.handleCorrect();
+                } else {
+                    // P5 MID: 低挫折設計 - 視覺震動 + 聲音，不清空進度
+                    this.state.errors++;
+                    AudioSys.error();
+                    if (sourceElement.classList) {
+                        sourceElement.classList.add('animate-pulse', 'bg-red-100');
+                        setTimeout(() => sourceElement.classList.remove('animate-pulse', 'bg-red-100'), 500);
+                    } else {
+                        // 如果是 input buffer
+                        UI.shake('input-buffer');
+                        UI.get('input-buffer').classList.add('text-red-500', 'border-red-300');
+                        setTimeout(() => {
+                            this.state.inputBuffer = '';
+                            UI.get('input-buffer').textContent = '_';
+                            UI.get('input-buffer').classList.remove('text-red-500', 'border-red-300');
+                        }, 500);
+                    }
+                }
+            },
+
+            handleCorrect() {
+                AudioSys.correct();
+                const { mode, levelIdx, sessionLevels } = this.state;
+                const correctVal = mode - sessionLevels[levelIdx].minus;
+                
+                UI.get('display-result').textContent = correctVal;
+                UI.get('progress-text').textContent = `太棒了！答案是 ${correctVal}`;
+                
+                // 切回資訊面板並顯示下一關按鈕
+                UI.switchPanel('panel-info');
+                
+                // 檢查是否為最後一關 (固定為 5 關)
+                const isLastLevel = levelIdx >= sessionLevels.length - 1;
+                if (isLastLevel) {
+                    UI.get('btn-finish').classList.remove('hidden');
+                } else {
+                    UI.get('btn-next').classList.remove('hidden');
+                }
+            },
+
+            nextLevel() {
+                this.state.levelIdx++;
+                this.initLevel();
+            },
+
+            showCertificate() {
+                AudioSys.win();
+                const modal = UI.get('modal-cert');
+                const certTitle = UI.get('cert-title');
+                const certMedal = UI.get('cert-medal');
+                const card = UI.get('cert-card');
+
+                // 根據錯誤次數分級
+                if (this.state.errors === 0) {
+                    card.className = "modal-card max-w-sm border-[12px] border-yellow-400 bg-yellow-50";
+                    certTitle.textContent = "傳說級數學大師";
+                    certMedal.textContent = "🏆";
+                } else if (this.state.errors <= 3) {
+                    card.className = "modal-card max-w-sm border-[12px] border-gray-400 bg-gray-50";
+                    certTitle.textContent = "數學小博士";
+                    certMedal.textContent = "🥈";
+                } else {
+                    card.className = "modal-card max-w-sm border-[12px] border-orange-600 bg-orange-50";
+                    certTitle.textContent = "勇敢冒險家";
+                    certMedal.textContent = "🥉";
+                }
+
+                modal.classList.remove('hidden');
+                UI.showConfetti();
+            }
+        };
+
+    </script>
+</body>
+</html>
